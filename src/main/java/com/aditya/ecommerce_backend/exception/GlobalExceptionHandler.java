@@ -50,6 +50,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), null);
     }
+    @ExceptionHandler(EmptyCartException.class)
+    public ResponseEntity<ErrorResponse> handleEmptyCart(EmptyCartException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(InvalidOrderStateException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidOrderState(InvalidOrderStateException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), null);
+    }
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String message, Map<String, String> errors) {
         ErrorResponse body = new ErrorResponse(LocalDateTime.now(), status.value(), message, errors);
         return ResponseEntity.status(status).body(body);
