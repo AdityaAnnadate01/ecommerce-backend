@@ -26,7 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.aditya.ecommerce_backend.dto.AdminOrderSummaryResponse;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -125,6 +125,45 @@ public class OrderService {
                 .forEach(i -> productRepository.increaseStock(i.getProduct().getId(), i.getQuantity()));
 
         order.setStatus(OrderStatus.CANCELLED);
+        return toResponse(order);
+    }
+    @Transactional(readOnly = true)
+    public PageResponse<AdminOrderSummaryResponse> getAllOrders(OrderStatus status, int page, int size) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
+                Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+
+        Page<CustomerOrder> orders = (status == null)
+                ? orderRepository.findAll(pageable)
+                : orderRepository.findByStatus(status, pageable);
+
+        return PageResponse.from(orders.map(o -> new AdminOrderSummaryResponse(
+                o.getId(), o.getUser().getEmail(), o.getStatus(), o.getTotalAmount(), o.getCreatedAt())));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrderForAdmin(Long orderId) {
+        CustomerOrder order = orderRepository.findWithItemsById(orderId)
+                .orElseThrow(() -> orderNotFound(orderId));
+        return toResponse(order);
+    }
+
+    @Transactional
+    public OrderResponse updateStatus(Long orderId, OrderStatus newStatus) {
+        CustomerOrder order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> orderNotFound(orderId));
+
+        boolean allowed =
+                (order.getStatus() == OrderStatus.PLACED && newStatus == OrderStatus.SHIPPED)
+                        || (order.getStatus() == OrderStatus.SHIPPED && newStatus == OrderStatus.DELIVERED);
+
+        if (!allowed) {
+            throw new InvalidOrderStateException(
+                    "Cannot change order status from " + order.getStatus() + " to " + newStatus);
+        }
+
+        order.setStatus(newStatus);
         return toResponse(order);
     }
 
